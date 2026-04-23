@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Racer - Web Canvas Game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@600;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #050510;
+            color: #fff;
+            font-family: 'Rajdhani', sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            background: #111;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.2);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 10;
+            transition: opacity 0.3s;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none !important;
+        }
+
+        h1 {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 28px;
+            color: #0ff;
+            text-shadow: 0 0 10px #0ff, 0 0 20px #0ff;
+            margin-bottom: 20px;
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        h2 {
+            font-size: 32px;
+            color: #f0f;
+            text-shadow: 0 0 10px #f0f;
+            margin-bottom: 10px;
+        }
+
+        p {
+            font-size: 18px;
+            color: #aaa;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 80%;
+        }
+
+        .btn {
+            pointer-events: auto;
+            background: transparent;
+            color: #0ff;
+            border: 2px solid #0ff;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-family: 'Press Start 2P', cursive;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s;
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.2) inset, 0 0 10px rgba(0, 255, 255, 0.2);
+        }
+
+        .btn:hover {
+            background: #0ff;
+            color: #000;
+            box-shadow: 0 0 20px #0ff inset, 0 0 20px #0ff;
+        }
+
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 5;
+            font-size: 24px;
+            text-shadow: 0 0 5px #000;
+        }
+
+        .hud-stat {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 5px 15px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #score-display { color: #fff; }
+        #high-score-display { color: #ffd700; }
+
+        #powerup-indicators {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 5;
+        }
+
+        .powerup-bar {
+            width: 120px;
+            height: 8px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 4px;
+            overflow: hidden;
+            display: none;
+            position: relative;
+        }
+
+        .powerup-fill {
+            height: 100%;
+            width: 100%;
+            transform-origin: left;
+        }
+
+        #speed-bar { display: none; }
+        #speed-fill { background: #ff0; box-shadow: 0 0 10px #ff0; }
+        
+        #ghost-bar { display: none; }
+        #ghost-fill { background: #f0f; box-shadow: 0 0 10px #f0f; }
+
+        /* Touch controls for mobile */
+        #touch-controls {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            z-index: 4;
+        }
+
+        .touch-zone {
+            flex: 1;
+            height: 100%;
+            /* background: rgba(255,0,0,0.1); */ /* Uncomment to debug touch zones */
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="touch-controls">
+        <div class="touch-zone" id="touch-left"></div>
+        <div class="touch-zone" id="touch-right"></div>
+    </div>
+
+    <div id="hud">
+        <div class="hud-stat">Score: <span id="score-display">0</span></div>
+        <div class="hud-stat">Best: <span id="high-score-display">0</span></div>
+    </div>
+
+    <div id="powerup-indicators">
+        <div class="powerup-bar" id="speed-bar"><div class="powerup-fill" id="speed-fill"></div></div>
+        <div class="powerup-bar" id="ghost-bar"><div class="powerup-fill" id="ghost-fill"></div></div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="ui-layer">
+        <h1>NEON<br>RACER</h1>
+        <p>Use Left/Right Arrows or Tap Screen sides to steer.<br><br>Yellow = Speed Boost<br>Purple = Ghost (Invincible)</p>
+        <button class="btn" id="start-btn">START ENGINE</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="game-over-screen" class="ui-layer hidden">
+        <h2>CRASHED!</h2>
+        <p>Final Score: <span id="final-score">0</span></p>
+        <button class="btn" id="restart-btn">RACE AGAIN</button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI Elements
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const scoreDisplay = document.getElementById('score-display');
+    const highScoreDisplay = document.getElementById('high-score-display');
+    const finalScoreDisplay = document.getElementById('final-score');
+    const speedBar = document.getElementById('speed-bar');
+    const speedFill = document.getElementById('speed-fill');
+    const ghostBar = document.getElementById('ghost-bar');
+    const ghostFill = document.getElementById('ghost-fill');
+    
+    // Game state
+    let animationId;
+    let isPlaying = false;
+    let score = 0;
+    let highScore = localStorage.getItem('neonRacerHighScore') || 0;
+    highScoreDisplay.innerText = Math.floor(highScore);
+    
+    // Config
+    const GAME_WIDTH = 600; // Logical width
+    let scale = 1;
+    let roadWidth = GAME_WIDTH * 0.8;
+    let roadMargin = (GAME_WIDTH - roadWidth) / 2;
+    
+    // Resize handler
+    function resizeCanvas() {
+        const container = document.getElementById('game-container');
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+        scale = canvas.width / GAME_WIDTH;
+        roadWidth = canvas.width * 0.8;
+        roadMargin = (canvas.width - roadWidth) / 2;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Input Handling
+    const keys = { ArrowLeft: false, ArrowRight: false, a: false, d: false };
+    
+    window.addEventListener('keydown', (e) => {
+        if(keys.hasOwnProperty(e.key) || e.key === 'a' || e.key === 'd') {
+            keys[e.key] = true;
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        if(keys.hasOwnProperty(e.key) || e.key === 'a' || e.key === 'd') {
+            keys[e.key] = false;
+        }
+    });
+
+    // Touch Handling
+    const touchLeft = document.getElementById('touch-left');
+    const touchRight = document.getElementById('touch-right');
+    
+    touchLeft.addEventListener('touchstart', (e) => { e.preventDefault(); keys.ArrowLeft = true; });
+    touchLeft.addEventListener('touchend', (e) => { e.preventDefault(); keys.ArrowLeft = false; });
+    touchRight.addEventListener('touchstart', (e) => { e.preventDefault(); keys.ArrowRight = true; });
+    touchRight.addEventListener('touchend', (e) => { e.preventDefault(); keys.ArrowRight = false; });
+
+    // Entities
+    let player = {
+        x: 0, y: 0, width: 40, height: 70, baseMoveSpeed: 6,
+        isGhost: false, ghostTimer: 0, ghostDuration: 480, // ~8 secs at 60fps
+        isSpeeding: false, speedTimer: 0, speedDuration: 300, // ~5 secs
+        color: '#0ff'
+    };
+
+    let enemies = [];
+    let powerups = [];
+    let particles = [];
+    let roadLines = [];
+
+    // Difficulty and Environment variables
+    let baseScrollSpeed = 5;
+    let currentScrollSpeed = 5;
+    let distanceTraveled = 0;
+    let frames = 0;
+
+    // Initialize Game
+    function initGame() {
+        score = 0;
+        baseScrollSpeed = 5;
+        distanceTraveled = 0;
+        frames = 0;
+        
+        player.width = 40 * scale;
+        player.height = 70 * scale;
+        player.x = canvas.width / 2 - player.width / 2;
+        player.y = canvas.height - player.height - 30 * scale;
+        player.isGhost = false;
+        player.isSpeeding = false;
+        player.ghostTimer = 0;
+        player.speedTimer = 0;
+        player.baseMoveSpeed = 7 * scale;
+
+        enemies = [];
+        powerups = [];
+        particles = [];
+        roadLines = [];
+
+        // Pre-fill road lines
+        for(let i=0; i<canvas.height; i+= 60 * scale) {
+            roadLines.push({y: i});
+        }
+
+        speedBar.style.display = 'none';
+        ghostBar.style.display = 'none';
+
+        isPlaying = true;
+        startScreen.classList.add('hidden');
+        gameOverScreen.classList.add('hidden');
+        
+        loop();
+    }
+
+    // --- Drawing Functions ---
+
+    function drawCar(x, y, w, h, color, isGhost) {
+        ctx.save();
+        ctx.translate(x, y);
+        
+        if(isGhost) {
+            ctx.globalAlpha = 0.4 + Math.sin(frames * 0.2) * 0.2; // Pulsating ghost effect
+        }
+
+        // Tires
+        ctx.fillStyle = '#111';
+        const tireW = w * 0.2;
+        const tireH = h * 0.25;
+        ctx.fillRect(-tireW/2, h*0.1, tireW, tireH); // Top Left
+        ctx.fillRect(w - tireW/2, h*0.1, tireW, tireH); // Top Right
+        ctx.fillRect(-tireW/2, h*0.6, tireW, tireH); // Bottom Left
+        ctx.fillRect(w - tireW/2, h*0.6, tireW, tireH); // Bottom Right
+
+        // Main Body
+        ctx.fillStyle = color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = color;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, w, h, 8);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Windshield
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.roundRect(w*0.1, h*0.25, w*0.8, h*0.2, 4);
+        ctx.fill();
+
+        // Back window
+        ctx.beginPath();
+        ctx.roundRect(w*0.15, h*0.7, w*0.7, h*0.15, 3);
+        ctx.fill();
+
+        // Headlights
+        ctx.fillStyle = '#fff';
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#fff';
+        ctx.beginPath();
+        ctx.arc(w*0.2, h*0.05, w*0.1, 0, Math.PI*2);
+        ctx.arc(w*0.8, h*0.05, w*0.1, 0, Math.PI*2);
+        ctx.fill();
+
+        // Taillights
+        ctx.fillStyle = '#f00';
+        ctx.shadowColor = '#f00';
+        ctx.beginPath();
+        ctx.arc(w*0.2, h*0.95, w*0.1, 0, Math.PI*2);
+        ctx.arc(w*0.8, h*0.95, w*0.1, 0, Math.PI*2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawEnvironment() {
+        // Grass/Sides
+        ctx.fillStyle = '#050510';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Road surface
+        ctx.fillStyle = '#1a1a24';
+        ctx.fillRect(roadMargin, 0, roadWidth, canvas.height);
+
+        // Road Borders (Neon)
+        ctx.strokeStyle = '#f0f';
+        ctx.lineWidth = 4 * scale;
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = '#f0f';
+        ctx.beginPath();
+        ctx.moveTo(roadMargin, 0); ctx.lineTo(roadMargin, canvas.height);
+        ctx.moveTo(roadMargin + roadWidth, 0); ctx.lineTo(roadMargin + roadWidth, canvas.height);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Center dashed lines
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+        const lineW = 6 * scale;
+        const lineH = 30 * scale;
+        
+        for(let i=0; i<roadLines.length; i++) {
+            let line = roadLines[i];
+            ctx.fillRect(canvas.width/2 - lineW/2, line.y, lineW, lineH);
+            
+            line.y += currentScrollSpeed;
+            if(line.y > canvas.height) {
+                line.y = -lineH - (30 * scale); // Reset to top
+            }
+        }
+    }
+
+    // --- Update Logic ---
+
+    function createParticles(x, y, color, amount, speedMultiplier = 1) {
+        for(let i=0; i<amount; i++) {
+            particles.push({
+                x: x, y: y,
+                vx: (Math.random() - 0.5) * 10 * scale * speedMultiplier,
+                vy: (Math.random() - 0.5) * 10 * scale * speedMultiplier,
+                life: 1,
+                decay: Math.random() * 0.02 + 0.02,
+                color: color,
+                size: (Math.random() * 4 + 2) * scale
+            });
+        }
+    }
+
+    function updateParticles() {
+        for(let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy + (currentScrollSpeed * 0.5); // Move with road slightly
+            p.life -= p.decay;
+            
+            if(p.life <= 0) {
+                particles.splice(i, 1);
+            } else {
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            }
+        }
+        ctx.globalAlpha = 1.0;
+        ctx.shadowBlur = 0;
+    }
+
+    function spawnEntities() {
+        // Difficulty scaling
+        let diffMultiplier = 1 + (score / 5000);
+        baseScrollSpeed = Math.min(5 * scale * diffMultiplier, 15 * scale);
+        
+        // Dynamic Spawn Rates based on speed
+        let enemySpawnRate = Math.max(30, 90 - (diffMultiplier * 10)); // Frames between spawns
+
+        if(frames % Math.floor(enemySpawnRate) === 0) {
+            let w = 40 * scale;
+            let h = 70 * scale;
+            // Ensure enemy spawns entirely within road
+            let minX = roadMargin + 10;
+            let maxX = roadMargin + roadWidth - w - 10;
+            let x = minX + Math.random() * (maxX - minX);
+            
+            // Random colors for enemies
+            let colors = ['#f00', '#f90', '#0f0', '#90f'];
+            let color = colors[Math.floor(Math.random() * colors.length)];
+            
+            // Enemy speeds vary slightly
+            let speed = baseScrollSpeed * (Math.random() * 0.4 + 0.6);
+
+            enemies.push({x, y: -h, width: w, height: h, speed, color});
+        }
+
+        // Spawn Powerups (less frequent)
+        if(frames % 300 === 0 && Math.random() > 0.3) {
+            let type = Math.random() > 0.5 ? 'speed' : 'ghost';
+            let radius = 15 * scale;
+            let minX = roadMargin + radius + 10;
+            let maxX = roadMargin + roadWidth - radius - 10;
+            let x = minX + Math.random() * (maxX - minX);
+            
+            powerups.push({x, y: -radius, radius, type});
+        }
+    }
+
+    function checkCollisions() {
+        // Player rect
+        let px = player.x + 5*scale; // Slighly smaller hitbox for leniency
+        let py = player.y + 5*scale;
+        let pw = player.width - 10*scale;
+        let ph = player.height - 10*scale;
+
+        // Enemies
+        for(let i = enemies.length - 1; i >= 0; i--) {
+            let e = enemies[i];
+            let ex = e.x + 2; let ey = e.y + 2; let ew = e.width - 4; let eh = e.height - 4;
+
+            if (px < ex + ew && px + pw > ex && py < ey + eh && py + ph > ey) {
+                if(player.isGhost) {
+                    // Safe! Maybe gentle visual effect
+                } else if (player.isSpeeding) {
+                    // Destroy enemy if boosting (optional rule, let's make boost purely speed, so crash is still possible but risky!)
+                    // Wait, prompt said "invincible" is the second one. So first one (speed) should NOT make you invincible, just fast.
+                    gameOver();
+                } else {
+                    gameOver();
+                }
+            }
+        }
+
+        // Powerups
+        for(let i = powerups.length - 1; i >= 0; i--) {
+            let p = powerups[i];
+            // Circle-Rect collision approx
+            let closestX = Math.max(px, Math.min(p.x, px + pw));
+            let closestY = Math.max(py, Math.min(p.y, py + ph));
+            let dx = p.x - closestX;
+            let dy = p.y - closestY;
+
+            if ((dx * dx + dy * dy) < (p.radius * p.radius)) {
+                activatePowerup(p.type);
+                powerups.splice(i, 1);
+            }
+        }
+    }
+
+    function activatePowerup(type) {
+        if(type === 'speed') {
+            player.isSpeeding = true;
+            player.speedTimer = player.speedDuration;
+            speedBar.style.display = 'block';
+            createParticles(player.x + player.width/2, player.y + player.height/2, '#ff0', 30, 2);
+        } else if (type === 'ghost') {
+            player.isGhost = true;
+            player.ghostTimer = player.ghostDuration;
+            ghostBar.style.display = 'block';
+            createParticles(player.x + player.width/2, player.y + player.height/2, '#f0f', 30, 2);
+        }
+    }
+
+    function updateGame() {
+        frames++;
+        
+        // Handle Powerups State
+        currentScrollSpeed = baseScrollSpeed;
+        let currentMoveSpeed = player.baseMoveSpeed;
+        let scoreMultiplier = 1;
+
+        if (player.isSpeeding) {
+            currentScrollSpeed = baseScrollSpeed * 2.5; // Huge speed boost
+            currentMoveSpeed = player.baseMoveSpeed * 1.5; // Better steering
+            scoreMultiplier = 3;
+            player.speedTimer--;
+            
+            // Visual trail for speed
+            if(frames % 2 === 0) {
+                particles.push({
+                    x: player.x + player.width/2 + (Math.random()-0.5)*20, 
+                    y: player.y + player.height,
+                    vx: 0, vy: currentScrollSpeed, life: 1, decay: 0.05,
+                    color: '#ffaa00', size: 4*scale
+                });
+            }
+
+            // Update UI Bar
+            speedFill.style.transform = `scaleX(${player.speedTimer / player.speedDuration})`;
+
+            if (player.speedTimer <= 0) {
+                player.isSpeeding = false;
+                speedBar.style.display = 'none';
+            }
+        }
+
+        if (player.isGhost) {
+            player.ghostTimer--;
+            ghostFill.style.transform = `scaleX(${player.ghostTimer / player.ghostDuration})`;
+            if (player.ghostTimer <= 0) {
+                player.isGhost = false;
+                ghostBar.style.display = 'none';
+            }
+        }
+
+        // Update Score
+        score += (currentScrollSpeed / 10) * scoreMultiplier;
+        scoreDisplay.innerText = Math.floor(score);
+
+        // Player Movement
+        if (keys.ArrowLeft || keys.a) player.x -= currentMoveSpeed;
+        if (keys.ArrowRight || keys.d) player.x += currentMoveSpeed;
+
+        // Boundaries
+        if (player.x < roadMargin) player.x = roadMargin;
+        if (player.x + player.width > roadMargin + roadWidth) player.x = roadMargin + roadWidth - player.width;
+
+        spawnEntities();
+
+        // Move Enemies
+        for(let i = enemies.length - 1; i >= 0; i--) {
+            let e = enemies[i];
+            e.y += currentScrollSpeed * 0.5 + e.speed; // Enemies move relative to road
+            
+            if(e.y > canvas.height) {
+                enemies.splice(i, 1);
+            }
+        }
+
+        // Move Powerups
+        for(let i = powerups.length - 1; i >= 0; i--) {
+            let p = powerups[i];
+            p.y += currentScrollSpeed;
+            if(p.y > canvas.height + p.radius) {
+                powerups.splice(i, 1);
+            }
+        }
+
+        checkCollisions();
+    }
+
+    function draw() {
+        drawEnvironment();
+        
+        // Draw Powerups
+        powerups.forEach(p => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fillStyle = p.type === 'speed' ? '#ff0' : '#f0f';
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.fill();
+            
+            // Inner core
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius * 0.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        });
+
+        // Draw Enemies
+        enemies.forEach(e => drawCar(e.x, e.y, e.width, e.height, e.color, false));
+
+        // Draw Player
+        drawCar(player.x, player.y, player.width, player.height, player.color, player.isGhost);
+
+        updateParticles();
+    }
+
+    function loop() {
+        if(!isPlaying) return;
+        updateGame();
+        draw();
+        animationId = requestAnimationFrame(loop);
+    }
+
+    function gameOver() {
+        isPlaying = false;
+        cancelAnimationFrame(animationId);
+        
+        // Massive explosion
+        createParticles(player.x + player.width/2, player.y + player.height/2, '#f00', 100, 3);
+        createParticles(player.x + player.width/2, player.y + player.height/2, '#ff0', 50, 2);
+        
+        // Draw final frame with explosion
+        drawEnvironment();
+        enemies.forEach(e => drawCar(e.x, e.y, e.width, e.height, e.color, false));
+        updateParticles(); // Draw explosion once
+
+        if(score > highScore) {
+            highScore = score;
+            localStorage.setItem('neonRacerHighScore', highScore);
+            highScoreDisplay.innerText = Math.floor(highScore);
+        }
+
+        finalScoreDisplay.innerText = Math.floor(score);
+        setTimeout(() => {
+            gameOverScreen.classList.remove('hidden');
+        }, 500);
+    }
+
+    // Button Listeners
+    document.getElementById('start-btn').addEventListener('click', initGame);
+    document.getElementById('restart-btn').addEventListener('click', initGame);
+
+    // Initial render to look nice before starting
+    drawEnvironment();
+    drawCar(canvas.width/2 - (40*scale)/2, canvas.height - 100*scale, 40*scale, 70*scale, '#0ff', false);
+
+</script>
+
+</body>
+</html>
